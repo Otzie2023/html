@@ -1,0 +1,149 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Internationalized email input values, validation and form entries</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/input.html#e-mail-state-(type=email)">
+<link rel="help" href="https://github.com/whatwg/html/issues/4562">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+"use strict";
+
+function emailInput() {
+  const form = document.createElement("form");
+  const input = form.appendChild(document.createElement("input"));
+  input.type = "email";
+  input.name = "address";
+  return input;
+}
+
+function checkValue(input, expected, mismatch, entry = expected) {
+  assert_equals(input.value, expected, "IDL value");
+  assert_equals(input.validity.typeMismatch, mismatch, "typeMismatch");
+  assert_false(input.validity.badInput, "badInput");
+  assert_equals(new FormData(input.form).get(input.name), entry, "form entry");
+}
+
+const maxDomain = "a".repeat(63) + ("." + "b".repeat(63)).repeat(2) + "." + "c".repeat(61);
+
+for (const [description, value, expected = value] of [
+  ["Empty optional input", ""],
+  ["Local case and percent signs are preserved", "A%B@ñ", "A%B@xn--ida"],
+  ["Single label and ASCII domain case", "A+b@EXAMPLE"],
+  ["Leading, adjacent and trailing local dots", ".a..b.@example"],
+  ["Unicode local part and domain", "用户@例子.测试", "用户@xn--fsqu00a.xn--0zwm56d"],
+  ["Nontransitional domain mapping", "A@faß.de", "A@xn--fa-hia.de"],
+  ["Newlines and ASCII whitespace", " \tñ@\r\nñ ", "ñ@xn--ida"],
+  ["Precomposed local part", "ü@ñ", "ü@xn--ida"],
+  ["Decomposed local part and domain", "u\u0308@n\u0303", "u\u0308@xn--ida"],
+  ["Local Greek question mark preserved despite its NFC mapping to semicolon", "a\u037Eb@example"],
+  ["Supplementary scalar and replacement character", "\u{1F600}\uFFFD@example"],
+  ["63 octets after ToASCII", "a@" + "é".repeat(57), "a@xn--9c" + "a".repeat(57)],
+  ["253 ASCII domain characters", "a@" + maxDomain],
+]) {
+  test(() => {
+    const input = emailInput();
+    input.value = value;
+    checkValue(input, expected, false);
+  }, description);
+}
+
+for (const value of [
+  "@", "abc", "@ñ", "a@", "a@b@ñ", "a b@ñ", '"a"@ñ', "a;b@ñ", "a\u007Fb@ñ",
+  "a@%65xample.org", "a@foo_bar.test", "a@a..b", "a@a.", "a@-ab", "a@ab-", "a@ab--cd",
+  "a@a\u05D0", "a@xn--a", "a@a\u200Db", "a@\uFFFD", "a@example.123", "a@example.0xff",
+  "a@127.0.0.1", "a@[127.0.0.1]", "a@[::1]", "a@" + "é".repeat(58), "a@" + maxDomain + "a",
+]) {
+  test(() => {
+    const input = emailInput();
+    input.value = " " + value + " ";
+    checkValue(input, value, true);
+  }, `Invalid address retained after trimming: ${JSON.stringify(value)}`);
+}
+
+for (const value of ["\uD800@ñ", "a@\uDC00"]) {
+  test(() => {
+    const input = emailInput();
+    input.value = value;
+    checkValue(input, value, true, value.toWellFormed());
+  }, `Unpaired surrogate replaced only in the form entry: ${JSON.stringify(value)}`);
+}
+
+test(() => {
+  const input = emailInput();
+  input.defaultValue = " u\u0308@ñ ";
+  checkValue(input, "u\u0308@xn--ida", false);
+  input.pattern = "u\u0308@xn--ida";
+  assert_false(input.validity.patternMismatch);
+  input.value = "ü@ñ";
+  checkValue(input, "ü@xn--ida", false);
+  assert_true(input.validity.patternMismatch);
+  assert_equals(input.getAttribute("value"), " u\u0308@ñ ");
+  input.form.reset();
+  checkValue(input, "u\u0308@xn--ida", false);
+  assert_false(input.validity.patternMismatch);
+}, "Pattern matches the sanitized value and reset reprocesses the original attribute");
+
+test(() => {
+  const input = emailInput();
+  input.value = "ü@ñ, u\u0308@ñ";
+  checkValue(input, "ü@ñ, u\u0308@ñ", true);
+  input.multiple = true;
+  checkValue(input, "ü@xn--ida,u\u0308@xn--ida", false);
+  input.pattern = ".+@xn--ida";
+  assert_false(input.validity.patternMismatch);
+  input.pattern = "ü@xn--ida";
+  assert_true(input.validity.patternMismatch);
+  input.multiple = false;
+  checkValue(input, "ü@xn--ida,u\u0308@xn--ida", true);
+}, "Toggling multiple reruns sanitization and pattern checks each address separately");
+
+test(() => {
+  const input = emailInput();
+  input.multiple = true;
+  input.value = " a@ñ , b@-ñ , c@ñ ";
+  checkValue(input, "a@xn--ida,b@-ñ,c@xn--ida", true);
+  input.pattern = ".+@xn--ida";
+  assert_true(input.validity.patternMismatch);
+  input.pattern = ".+@(xn--ida|-ñ)";
+  assert_false(input.validity.patternMismatch);
+  input.value = "a@ñ, ,c@ñ,";
+  checkValue(input, "a@xn--ida,,c@xn--ida,", true);
+}, "Invalid and empty items are retained without preventing conversion of valid items");
+
+test(() => {
+  const input = emailInput();
+  input.multiple = true;
+  checkValue(input, "", false);
+  input.value = "a@ñ, a@ñ,";
+  checkValue(input, "a@xn--ida,a@xn--ida,", true);
+  input.value = "a@ñ, a@ñ";
+  checkValue(input, "a@xn--ida,a@xn--ida", false);
+}, "A trailing comma adds an empty item and duplicate addresses are preserved");
+
+promise_test(async t => {
+  const input = emailInput();
+  input.multiple = true;
+  input.value = "Zoë@BÜCHER.example, u\u0308@ñ";
+  const form = input.form;
+  const frame = document.createElement("iframe");
+  frame.name = "email-target";
+  form.action = "/common/blank.html";
+  form.target = frame.name;
+  document.body.append(frame, form);
+  t.add_cleanup(() => {
+    frame.remove();
+    form.remove();
+  });
+  const result = new Promise(resolve => {
+    frame.onload = () => {
+      if (frame.contentWindow.location.pathname === "/common/blank.html") {
+        resolve(new URLSearchParams(frame.contentWindow.location.search));
+      }
+    };
+  });
+  form.submit();
+  const entries = await result;
+  assert_array_equals(entries.getAll("address"), ["Zoë@xn--bcher-kva.example,u\u0308@xn--ida"]);
+}, "GET submission sends the serialized list in one UTF-8 form entry");
+</script>
