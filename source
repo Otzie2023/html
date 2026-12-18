@@ -52803,6 +52803,10 @@ interface <dfn interface>HTMLInputElement</dfn> : <span>HTMLElement</span> {
    <li><p>Let <var>local</var> be <var>parts</var>[0] and <var>domain</var> be
    <var>parts</var>[1].</p></li>
 
+   <li><p>Set <var>local</var> to <var>local</var> normalized to <a
+   href="https://www.unicode.org/reports/tr15/#Norm_Forms">Unicode Normalization Form C</a>.
+   <ref>UAX15</ref></p></li>
+
    <li><p>If <var>local</var> contains a <span>code point</span> in the range U+0000 to U+007F,
    inclusive, other than an <span>ASCII alphanumeric</span>, U+0021 (!), U+0023 (#), U+0024 ($),
    U+0025 (%), U+0026 (&amp;), U+0027 ('), U+002A (*), U+002B (+), U+002D (-), U+002E (.),
@@ -52861,8 +52865,8 @@ interface <dfn interface>HTMLInputElement</dfn> : <span>HTMLElement</span> {
   data-x="attr-input-multiple">multiple</code>, each address is converted and checked separately,
   and the form submits a single comma-separated string.</p>
 
-  <p class="note">The local part is preserved. For example, U+00FC (ü) and U+0075 (u) followed by
-  U+0308 COMBINING DIAERESIS remain distinct. Authors using email addresses as account identifiers
+  <p class="note">The local part is normalized to NFC. For example, U+0075 (u) followed by
+  U+0308 COMBINING DIAERESIS becomes U+00FC (ü). Authors using email addresses as account identifiers
   need to apply a consistent comparison policy during registration, sign-in, and account recovery.
   Passing constraint validation does not establish that an address is deliverable or that two
   addresses identify the same mailbox.</p>
@@ -166371,6 +166375,9 @@ INSERT INTERFACES HERE
    <dt id="refsUNDO">[UNDO]</dt>
    <dd><cite><a href="https://dvcs.w3.org/hg/undomanager/raw-file/tip/undomanager.html">UndoManager and DOM Transaction</a></cite>, R. Niwa.</dd>
 -->
+
+   <dt id="refsUAX15">[UAX15]</dt>
+   <dd><cite><a href="https://www.unicode.org/reports/tr15/">Unicode Normalization Forms</a></cite>. Unicode Consortium.</dd>
 
    <dt id="refsUNICODE">[UNICODE]</dt>
    <dd><cite><a href="https://www.unicode.org/versions/">The Unicode Standard</a></cite>. Unicode Consortium.</dd>
